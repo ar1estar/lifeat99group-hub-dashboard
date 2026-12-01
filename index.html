@@ -1181,13 +1181,19 @@ renderStatusLegend();
     else Hub.closeModal();
   });
 
-  supabaseClient.auth.onAuthStateChange(async (_event, session) => {
-    if (!session?.user) {
-      showLogin();
-      return;
-    }
-    const authorised = await initialiseAuth();
-    if (authorised) await Hub.load();
+  supabaseClient.auth.onAuthStateChange((_event, session) => {
+    // Defer Supabase calls until after the auth callback releases the client lock.
+    window.setTimeout(() => {
+      if (!session?.user) {
+        showLogin();
+        return;
+      }
+      initialiseAuth()
+        .then(authorised => {
+          if (authorised) return Hub.load();
+        })
+        .catch(error => showLogin(error.message));
+    }, 0);
   });
 
   initialiseAuth().then(authenticated => {
